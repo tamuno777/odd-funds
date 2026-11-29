@@ -1,3 +1,6 @@
+"use client";
+
+import { trackEvent } from "@/lib/mixpanel";
 import PrimaryLink from "../Link";
 
 interface SlideData {
@@ -47,8 +50,39 @@ export const TextBlock = ({ slide }: { slide: SlideData }) => (
     </p>
 
     <div className="flex gap-3 flex-wrap">
-      <PrimaryLink href={slide.cta1Route} variant="primary">{slide.cta1}</PrimaryLink>
-      <PrimaryLink href={slide.cta2Route} variant="secondary">{slide.cta2}</PrimaryLink>
+      <PrimaryLink
+        href={slide.cta1Route}
+        variant="primary"
+        onClick={() =>
+          trackEvent("landing_cta_clicked", {
+            section: "hero",
+            cta_position: "primary",
+            cta_text: slide.cta1,
+            destination: slide.cta1Route,
+            slide_badge: slide.badge,
+            device: "desktop",
+          })
+        }
+      >
+        {slide.cta1}
+      </PrimaryLink>
+
+      <PrimaryLink
+        href={slide.cta2Route}
+        variant="secondary"
+        onClick={() =>
+          trackEvent("landing_cta_clicked", {
+            section: "hero",
+            cta_position: "secondary",
+            cta_text: slide.cta2,
+            destination: slide.cta2Route,
+            slide_badge: slide.badge,
+            device: "desktop",
+          })
+        }
+      >
+        {slide.cta2}
+      </PrimaryLink>
     </div>
 
     <div className="flex gap-8 mt-8 pt-6 border-t flex-wrap" style={{ borderColor: "#e5e7eb" }}>
@@ -98,8 +132,39 @@ export const MobileTextBlock = ({ slide }: { slide: SlideData }) => (
     </p>
 
     <div className="flex gap-3 flex-wrap justify-center">
-      <PrimaryLink href={slide.cta1Route} variant="primary">{slide.cta1}</PrimaryLink>
-      <PrimaryLink href={slide.cta2Route} variant="secondary">{slide.cta2}</PrimaryLink>
+      <PrimaryLink
+        href={slide.cta1Route}
+        variant="primary"
+        onClick={() =>
+          trackEvent("landing_cta_clicked", {
+            section: "hero",
+            cta_position: "primary",
+            cta_text: slide.cta1,
+            destination: slide.cta1Route,
+            slide_badge: slide.badge,
+            device: "mobile",
+          })
+        }
+      >
+        {slide.cta1}
+      </PrimaryLink>
+
+      <PrimaryLink
+        href={slide.cta2Route}
+        variant="secondary"
+        onClick={() =>
+          trackEvent("landing_cta_clicked", {
+            section: "hero",
+            cta_position: "secondary",
+            cta_text: slide.cta2,
+            destination: slide.cta2Route,
+            slide_badge: slide.badge,
+            device: "mobile",
+          })
+        }
+      >
+        {slide.cta2}
+      </PrimaryLink>
     </div>
 
     <div className="flex gap-8 mt-8 pt-6 border-t justify-center flex-wrap" style={{ borderColor: "#e5e7eb" }}>
@@ -114,5 +179,3 @@ export const MobileTextBlock = ({ slide }: { slide: SlideData }) => (
     </div>
   </div>
 );
-
-

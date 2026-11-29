@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 
 import {
@@ -16,20 +16,31 @@ import {
   FiTarget,
 } from "react-icons/fi";
 import { uploadImage } from "@/app/api/actions/uplaodImage";
+import { trackEvent } from "@/lib/mixpanel";
 
 export default function NewCampaignPage() {
   const router = useRouter();
+  const hasStartedForm = useRef(false);
 
   const [title, setTitle] = useState("");
   const [description, setDescription] =
     useState("");
   const [goal, setGoal] = useState("");
 //   const [image, setImage] = useState("");
-const [image, setImage] = useState<File | null>(null);
+  const [image, setImage] = useState<File | null>(null);
   const [loading, setLoading] =
     useState(false);
 
   const [error, setError] = useState("");
+
+  const trackFormStart = (field: string) => {
+    if (!hasStartedForm.current) {
+      hasStartedForm.current = true;
+      trackEvent("campaign_creation_started", {
+        initial_field: field,
+      });
+    }
+  };
 
   const completion = useMemo(() => {
     let progress = 0;
@@ -46,6 +57,13 @@ const [image, setImage] = useState<File | null>(null);
   setError("");
 
   if (!title || !description || !goal) {
+    trackEvent("campaign_creation_failed", {
+      reason: "missing_required_fields",
+      has_title: Boolean(title.trim()),
+      has_description: Boolean(description.trim()),
+      has_goal: Boolean(goal),
+      has_image: Boolean(image),
+    });
     setError("Please fill all required fields.");
     return;
   }
@@ -55,8 +73,20 @@ const [image, setImage] = useState<File | null>(null);
 
     let imageUrl = "";
     if (image) {
-      imageUrl = await uploadImage(image);
+      try {
+        imageUrl = await uploadImage(image);
+      } catch (uploadErr) {
+        console.error(uploadErr);
+        trackEvent("campaign_image_upload_failed", {
+          file_size_kb: Math.round(image.size / 1024),
+          file_type: image.type || "unknown",
+        });
+        setError("Failed to upload cover image.");
+        return;
+      }
     }
+
+    const numericGoal = Number(goal);
 
     const response = await fetch("/api/campaign", {
       method: "POST",
@@ -67,7 +97,7 @@ const [image, setImage] = useState<File | null>(null);
       body: JSON.stringify({
         title: title.trim(),
         description: description.trim(),
-        goal: Number(goal),
+        goal: numericGoal,
         image: imageUrl,
         isPublic: true,
       }),
@@ -76,14 +106,36 @@ const [image, setImage] = useState<File | null>(null);
     const data = await response.json();
 
     if (!response.ok) {
+      trackEvent("campaign_creation_failed", {
+        reason: "api_error",
+        status_code: response.status,
+        goal: numericGoal,
+        currency: "NGN",
+        has_image: Boolean(imageUrl),
+      });
       setError(data.error || "Failed to create campaign");
       return;
     }
+
+    trackEvent("campaign_created", {
+      goal: numericGoal,
+      currency: "NGN",
+      has_image: Boolean(imageUrl),
+      description_length: description.trim().length,
+      completion_pct: completion,
+      is_public: true,
+    });
 
     router.push("/dashboard/campaign");
     router.refresh();
   } catch (err) {
     console.error(err);
+    trackEvent("campaign_creation_failed", {
+      reason: "unexpected_error",
+      goal: Number(goal) || 0,
+      currency: "NGN",
+      has_image: Boolean(image),
+    });
     setError("Something went wrong.");
   } finally {
     setLoading(false);
@@ -231,9 +283,10 @@ const [image, setImage] = useState<File | null>(null);
                   type="text"
                   placeholder="Help children access education"
                   value={title}
-                  onChange={(e) =>
-                    setTitle(e.target.value)
-                  }
+                  onChange={(e) => {
+                    trackFormStart("title");
+                    setTitle(e.target.value);
+                  }}
                   className="h-14 w-full rounded-2xl border border-gray-200 bg-white px-5 text-sm outline-none transition focus:border-customPrimary"
                 />
 
@@ -257,11 +310,12 @@ const [image, setImage] = useState<File | null>(null);
                   rows={8}
                   placeholder="Tell people why this campaign matters, how donations will help, and the impact supporters can make..."
                   value={description}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    trackFormStart("description");
                     setDescription(
                       e.target.value
-                    )
-                  }
+                    );
+                  }}
                   className="w-full rounded-2xl border border-gray-200 bg-white p-5 text-sm leading-relaxed outline-none transition focus:border-customPrimary"
                 />
 
@@ -296,9 +350,10 @@ const [image, setImage] = useState<File | null>(null);
                     type="number"
                     placeholder="500000"
                     value={goal}
-                    onChange={(e) =>
-                      setGoal(e.target.value)
-                    }
+                    onChange={(e) => {
+                      trackFormStart("goal");
+                      setGoal(e.target.value);
+                    }}
                     className="h-14 w-full rounded-2xl border border-gray-200 bg-white pl-10 pr-5 text-sm outline-none transition focus:border-customPrimary"
                   />
                 </div>
@@ -324,17 +379,21 @@ const [image, setImage] = useState<File | null>(null);
                   className="h-14 w-full rounded-2xl border border-gray-200 bg-white px-5 text-sm outline-none transition focus:border-customPrimary"
                 /> */}
                 <input
-  type="file"
-  accept="image/*"
-  onChange={(e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setImage(file);
-    }
-  }}
-                    className="h-14 w-full rounded-2xl border border-gray-200 bg-white px-5 text-sm outline-none transition focus:border-customPrimary"
-
-/>
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) {
+                      trackFormStart("image");
+                      setImage(file);
+                      trackEvent("campaign_image_selected", {
+                        file_size_kb: Math.round(file.size / 1024),
+                        file_type: file.type || "unknown",
+                      });
+                    }
+                  }}
+                  className="h-14 w-full rounded-2xl border border-gray-200 bg-white px-5 text-sm outline-none transition focus:border-customPrimary"
+                />
 
                 <p className="mt-2 text-xs text-gray-400">
                   Use a strong emotional image

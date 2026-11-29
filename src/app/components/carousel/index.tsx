@@ -7,6 +7,10 @@ import Image from "next/image";
 import { MobileTextBlock, TextBlock } from "./TextBlock";
 import { slides } from "../contants/carouse";
 
+// Which carousel slide converts best?
+// Do mobile users click the primary CTA at a lower rate than desktop users?
+// Are visitors clicking toward creating a campaign or browsing/donating?
+
 const HeroCarousel = () => {
   const [current, setCurrent] = useState(0);
   const [visible, setVisible] = useState(true);

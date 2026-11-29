@@ -1,13 +1,14 @@
-"use client"; // Add this to the top
+"use client";
 
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "react-hot-toast";
-import { SessionProvider } from "next-auth/react"; // Import SessionProvider
+import { SessionProvider } from "next-auth/react";
 import Nav from "./components/sharedLayout/navbar";
 import Footer from "./components/sharedLayout/footer";
 import { Bricolage_Grotesque } from "next/font/google";
 import Script from "next/script";
+import MixpanelProvider from "./components/MixpanelProvider/MixpanelProvider";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -37,12 +38,12 @@ export default function RootLayout({
         className={`${bricolage.variable} ${geistSans.variable} ${geistMono.variable} `}
       >
         <SessionProvider>
-            {" "}
-            <div className="bg-white w-full">
-              <Nav />
+          {" "}
+          <div className="bg-white w-full">
+            <Nav />
 
-            </div>
-            {children}
+          </div>
+          <MixpanelProvider>{children}</MixpanelProvider>
           <div className="bg-customPrimary w-full">
 
             <Footer />

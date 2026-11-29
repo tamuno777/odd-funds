@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { FiArrowRight, FiLock, FiMail, FiEye, FiEyeOff } from "react-icons/fi";
 import { signIn } from "next-auth/react";
 import { getErrorMessage } from "../helper/getErrorMessage";
+import { trackEvent } from "@/lib/mixpanel";
 
 export default function SignIn() {
   const router = useRouter();
@@ -44,6 +45,16 @@ export default function SignIn() {
       });
 
       if (result?.error) {
+        const reason =
+          result.error === "CredentialsSignin"
+            ? "invalid_credentials"
+            : "auth_error";
+
+        trackEvent("login_failed", {
+          method: "credentials",
+          reason,
+        });
+
         if (result.error === "CredentialsSignin") {
           setError("Invalid email or password.");
         } else {
@@ -53,15 +64,32 @@ export default function SignIn() {
       }
 
       if (result?.ok) {
+        trackEvent("login_succeeded", {
+          method: "credentials",
+          redirect_to: "/Welcome",
+        });
         router.push("/Welcome");
         router.refresh();
       }
     } catch (err) {
       console.error("[SignIn] Unexpected error:", err);
+      trackEvent("login_failed", {
+        method: "credentials",
+        reason: "network_error",
+      });
       setError("Unable to connect. Please check your internet and try again.");
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleGoogleSignIn = () => {
+    trackEvent("oauth_login_started", {
+      method: "google",
+      source: "sign_in",
+      redirect_to: "/Welcome",
+    });
+    signIn("google", { callbackUrl: "/Welcome" });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -142,7 +170,6 @@ export default function SignIn() {
                 </div>
               </div>
 
-
               <div>
                 <label className="mb-2 block text-sm font-medium text-gray-700">
                   Password
@@ -161,7 +188,6 @@ export default function SignIn() {
                     className="h-full w-full bg-transparent text-sm outline-none"
                   />
 
-
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
@@ -176,6 +202,7 @@ export default function SignIn() {
                   </button>
                 </div>
               </div>
+
               <button
                 onClick={handleSignIn}
                 disabled={loading}
@@ -191,12 +218,14 @@ export default function SignIn() {
                 )}
               </button>
             </div>
+
             <button
-              onClick={() => signIn("google", { callbackUrl: "/Welcome" })}
+              onClick={handleGoogleSignIn}
               className="w-full py-3 border border-gray-200 rounded-xl text-sm font-medium hover:bg-gray-50 transition flex items-center justify-center gap-2"
             >
               Continue with Google
             </button>
+
             <p className="mt-8 text-center text-sm text-gray-500">
               Don&apos;t have an account?{" "}
               <Link

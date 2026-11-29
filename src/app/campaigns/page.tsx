@@ -14,6 +14,7 @@ import {
   FiUsers,
   FiLoader,
 } from "react-icons/fi";
+import { trackEvent } from "@/lib/mixpanel";
 
 interface Campaign {
   id: string;
@@ -43,8 +44,12 @@ export default function CampaignsPage() {
         }
 
         const data = await response.json();
+        const list = data || [];
 
-        setCampaigns(data || []);
+        setCampaigns(list);
+        trackEvent("campaigns_directory_viewed", {
+          campaign_count: list.length,
+        });
       } catch (err) {
         console.error(err);
       } finally {
@@ -62,6 +67,20 @@ export default function CampaignsPage() {
         .includes(search.toLowerCase())
     );
   }, [campaigns, search]);
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    const trimmed = value.trim();
+    const matchCount = campaigns.filter((c) =>
+      c.title.toLowerCase().includes(value.toLowerCase())
+    ).length;
+
+    trackEvent("campaigns_searched", {
+      has_query: trimmed.length > 0,
+      query_length: trimmed.length,
+      results_count: matchCount,
+    });
+  };
 
   const totalRaised = campaigns.reduce(
     (acc, item) => acc + (item.raised || 0),
@@ -107,7 +126,7 @@ export default function CampaignsPage() {
               placeholder="Search campaigns..."
               value={search}
               onChange={(e) =>
-                setSearch(e.target.value)
+                handleSearchChange(e.target.value)
               }
               className="h-full w-full bg-transparent text-sm outline-none"
             />
@@ -305,6 +324,17 @@ export default function CampaignsPage() {
                       {/* CTA */}
                       <Link
                         href={`/campaigns/${campaign.id}`}
+                        onClick={() =>
+                          trackEvent("campaign_card_clicked", {
+                            campaign_id: campaign.id,
+                            campaign_title: campaign.title,
+                            category: campaign.category || "Fundraiser",
+                            progress_pct: Math.floor(
+                              Math.min(progress, 100)
+                            ),
+                            destination: `/campaigns/${campaign.id}`,
+                          })
+                        }
                         className="mt-7 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-customPrimary text-sm font-semibold text-white transition hover:scale-[1.01]"
                       >
                         View Campaign

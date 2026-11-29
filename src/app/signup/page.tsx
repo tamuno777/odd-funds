@@ -8,7 +8,7 @@ import { FiArrowRight, FiCalendar, FiLock, FiMail, FiUser, FiEye, FiEyeOff } fro
 import { signIn } from "next-auth/react";
 import { getErrorMessageSignUp } from "../helper/getErrorMessage";
 import { validate } from "../helper/authValidation";
-
+import { trackEvent } from "@/lib/mixpanel";
 
 export default function SignUp() {
   const router = useRouter();
@@ -21,6 +21,7 @@ export default function SignUp() {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+
   const handleSignUp = async () => {
     const validationError = validate(
       name,
@@ -43,11 +44,9 @@ export default function SignUp() {
     try {
       const response = await fetch("/api/register", {
         method: "POST",
-
         headers: {
           "Content-Type": "application/json",
         },
-
         body: JSON.stringify({
           name: name.trim(),
           dob,
@@ -59,10 +58,13 @@ export default function SignUp() {
       const data = await response.json();
 
       if (!response.ok) {
+        trackEvent("signup_failed", {
+          method: "credentials",
+          status_code: response.status,
+        });
         setErrorMessage(
           getErrorMessageSignUp(data.error)
         );
-
         return;
       }
 
@@ -74,22 +76,44 @@ export default function SignUp() {
       });
 
       if (result?.error) {
+        trackEvent("signup_succeeded", {
+          method: "credentials",
+          auto_signin: false,
+          redirect_to: "/signIn",
+        });
         router.push("/signIn");
         return;
       }
 
-      router.push("/Welcome");
+      trackEvent("signup_succeeded", {
+        method: "credentials",
+        auto_signin: true,
+        redirect_to: "/Welcome",
+      });
 
+      router.push("/Welcome");
       router.refresh();
     } catch (error) {
       console.error("[SIGNUP_ERROR]", error);
-
+      trackEvent("signup_failed", {
+        method: "credentials",
+        status_code: 0,
+      });
       setErrorMessage(
         "Something went wrong. Please try again."
       );
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleGoogleSignUp = () => {
+    trackEvent("oauth_login_started", {
+      method: "google",
+      source: "sign_up",
+      redirect_to: "/Welcome",
+    });
+    signIn("google", { callbackUrl: "/Welcome" });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -190,7 +214,6 @@ export default function SignUp() {
                 </div>
               </div>
 
-
               <div>
                 <label className="mb-2 block text-sm font-medium text-gray-700">
                   Date of birth
@@ -242,6 +265,7 @@ export default function SignUp() {
                   </button>
                 </div>
               </div>
+
               <div>
                 <label className="mb-2 block text-sm font-medium text-gray-700">
                   Confirm Password
@@ -285,6 +309,7 @@ export default function SignUp() {
                     </p>
                   )}
               </div>
+
               <button
                 onClick={handleSignUp}
                 disabled={loading}
@@ -300,12 +325,14 @@ export default function SignUp() {
                 )}
               </button>
             </div>
+
             <button
-              onClick={() => signIn("google", { callbackUrl: "/Welcome" })}
+              onClick={handleGoogleSignUp}
               className="w-full py-3 border border-gray-200 rounded-xl text-sm font-medium hover:bg-gray-50 transition flex items-center justify-center gap-2"
             >
               Continue with Google
             </button>
+
             <p className="mt-8 text-center text-sm text-gray-500">
               Already have an account?{" "}
               <Link

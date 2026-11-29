@@ -16,6 +16,7 @@ import {
 } from "react-icons/fi";
 
 import { Campaign } from "@/app/types/campaign";
+import { trackEvent } from "@/lib/mixpanel";
 
 export default function CampaignDetailsPage() {
   const router = useRouter();
@@ -41,6 +42,12 @@ export default function CampaignDetailsPage() {
         
         const data = await res.json();
         setCampaign(data);
+        trackEvent("campaign_detail_viewed", {
+          campaign_id: campaignId,
+          campaign_title: data?.title ?? "Untitled campaign",
+          goal: data?.goal ?? 0,
+          raised: data?.raised ?? 0,
+        });
       } catch (err) {
         setError("Unable to load campaign");
       } finally {
@@ -55,15 +62,26 @@ export default function CampaignDetailsPage() {
     e.preventDefault();
     if (!amount || !donorEmail) return;
 
+    const numericAmount = Number(amount);
+
     setProcessingDonation(true);
     const loadingToastId = toast.loading("Initializing secure checkout window...");
+
+    trackEvent("donation_checkout_started", {
+      campaign_id: campaignId,
+      campaign_title: campaign?.title ?? "Untitled campaign",
+      amount: numericAmount,
+      currency: "NGN",
+      is_anonymous: !donorName.trim(),
+      has_message: Boolean(message.trim()),
+    });
 
     try {
       const initRes = await fetch("/api/donation", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          amount: Number(amount),
+          amount: numericAmount,
           campaignId,
           donorName: donorName || "Anonymous",
           donorEmail,
@@ -76,6 +94,12 @@ export default function CampaignDetailsPage() {
 
       const PaystackPop = (window as any).PaystackPop;
       if (!PaystackPop) {
+        trackEvent("donation_checkout_failed", {
+          campaign_id: campaignId,
+          amount: numericAmount,
+          currency: "NGN",
+          reason: "paystack_script_missing",
+        });
         toast.error("Payment gateway script failed to load. Please refresh.", { id: loadingToastId });
         setProcessingDonation(false);
         return;
@@ -87,7 +111,7 @@ export default function CampaignDetailsPage() {
       paystack.newTransaction({
         key: process.env.NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY || "pk_test_your_public_key",
         email: donorEmail,
-        amount: Number(amount) * 100, 
+        amount: numericAmount * 100, 
         currency: "NGN",
         ref: donationData.reference, 
         onSuccess: async () => {
@@ -103,22 +127,46 @@ export default function CampaignDetailsPage() {
           });
 
           if (verifyRes.ok) {
+            trackEvent("donation_payment_succeeded", {
+              campaign_id: campaignId,
+              campaign_title: campaign?.title ?? "Untitled campaign",
+              amount: numericAmount,
+              currency: "NGN",
+            });
             toast.success("Thank you for your generous contribution!", { id: verifyToastId, duration: 4000 });
             setTimeout(() => {
               window.location.reload();
             }, 1000);
           } else {
+            trackEvent("donation_verification_failed", {
+              campaign_id: campaignId,
+              amount: numericAmount,
+              currency: "NGN",
+              status_code: verifyRes.status,
+            });
             toast.error("Payment complete, but sync timed out. Our team will verify manually.", { id: verifyToastId, duration: 5000 });
             setProcessingDonation(false);
           }
         },
         onCancel: () => {
+          trackEvent("donation_payment_canceled", {
+            campaign_id: campaignId,
+            campaign_title: campaign?.title ?? "Untitled campaign",
+            amount: numericAmount,
+            currency: "NGN",
+          });
           toast.error("Donation process canceled.");
           setProcessingDonation(false);
         },
       });
     } catch (err: any) {
       console.error(err);
+      trackEvent("donation_checkout_failed", {
+        campaign_id: campaignId,
+        amount: numericAmount,
+        currency: "NGN",
+        reason: "init_or_network_error",
+      });
       toast.error(err.message || "An unexpected transaction fault occurred.", { id: loadingToastId });
       setProcessingDonation(false);
     }

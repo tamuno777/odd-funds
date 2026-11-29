@@ -11,6 +11,7 @@ import {
   FiArrowRight,
   FiCheckCircle,
 } from "react-icons/fi";
+import { trackEvent } from "@/lib/mixpanel";
 
 const steps = [
   "Choose a cause you care about",
@@ -61,11 +62,33 @@ const Createsection = () => {
           </div>
 
           <div className="mt-10 flex flex-col items-center gap-4 sm:flex-row lg:items-start">
-            <PrimaryLink href="/signup" variant="primary">
+            <PrimaryLink
+              href="/signup"
+              variant="primary"
+              onClick={() =>
+                trackEvent("landing_cta_clicked", {
+                  section: "create_section",
+                  cta_position: "primary",
+                  cta_text: "Create a Campaign",
+                  destination: "/signup",
+                })
+              }
+            >
               Create a Campaign
             </PrimaryLink>
 
-            <PrimaryLink href="/about" variant="secondary">
+            <PrimaryLink
+              href="/about"
+              variant="secondary"
+              onClick={() =>
+                trackEvent("landing_cta_clicked", {
+                  section: "create_section",
+                  cta_position: "secondary",
+                  cta_text: "Learn More",
+                  destination: "/about",
+                })
+              }
+            >
               Learn More
             </PrimaryLink>
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -13,17 +13,30 @@ import {
   FiTrendingUp,
   FiUsers,
 } from "react-icons/fi";
+import { trackEvent } from "@/lib/mixpanel";
 
 export default function WelcomePage() {
   const router = useRouter();
+  const hasTrackedView = useRef(false);
 
   const { data: session, status } =
     useSession();
 
   useEffect(() => {
     if (status === "unauthenticated") {
-router.replace("/signIn");    }
+      router.replace("/signIn");
+    }
   }, [status, router]);
+
+  useEffect(() => {
+    if (status === "authenticated" && !hasTrackedView.current) {
+      hasTrackedView.current = true;
+      trackEvent("welcome_dashboard_viewed", {
+        page: "/Welcome",
+        has_user_name: Boolean(session?.user?.name),
+      });
+    }
+  }, [status, session]);
 
   if (status === "loading") {
     return (
@@ -84,6 +97,12 @@ router.replace("/signIn");    }
             <div className="mt-10 flex flex-col gap-4 sm:flex-row">
               <Link
                 href="/dashboard"
+                onClick={() =>
+                  trackEvent("welcome_cta_clicked", {
+                    cta_name: "go_to_dashboard",
+                    destination: "/dashboard",
+                  })
+                }
                 className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-customPrimary px-8 text-sm font-semibold text-white transition hover:scale-[1.02] hover:text-white"
               >
                 Go to Dashboard
@@ -92,6 +111,12 @@ router.replace("/signIn");    }
 
               <Link
                 href="/dashboard/campaign"
+                onClick={() =>
+                  trackEvent("welcome_cta_clicked", {
+                    cta_name: "explore_campaigns",
+                    destination: "/dashboard/campaign",
+                  })
+                }
                 className="flex h-14 items-center justify-center rounded-2xl border border-gray-200 bg-white px-8 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 hover:text-white"
               >
                 Explore Campaigns

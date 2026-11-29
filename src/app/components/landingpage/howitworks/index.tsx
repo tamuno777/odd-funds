@@ -1,11 +1,14 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import AppHeading from "../../Heading";
 import TextHighlight from "../../TextHighlight";
 import SectionBackground from "../../sectionBackground";
+import { trackEvent } from "@/lib/mixpanel";
 
 interface Step {
+  ctaLink: string | undefined;
   badge: string;
   title: string;
   desc: string;
@@ -14,8 +17,11 @@ interface Step {
   icon: string;
 }
 
+const SIGN_IN_ROUTE = "/signIn"; 
+
 const steps: Step[] = [
-  {
+  {                  
+
     badge: "Step 01",
     title: "Create a campaign",
     desc: "Launch your fundraising page in under 3 minutes. Tell your story, set a goal, and start reaching donors immediately.",
@@ -26,6 +32,7 @@ const steps: Step[] = [
     ],
     cta: "Start a campaign",
     icon: "ti-forms",
+    ctaLink: SIGN_IN_ROUTE,
   },
   {
     badge: "Step 02",
@@ -38,6 +45,7 @@ const steps: Step[] = [
     ],
     cta: "Explore campaigns",
     icon: "ti-heart-handshake",
+    ctaLink: SIGN_IN_ROUTE,
   },
   {
     badge: "Step 03",
@@ -50,6 +58,7 @@ const steps: Step[] = [
     ],
     cta: "See how tracking works",
     icon: "ti-chart-bar",
+    ctaLink: SIGN_IN_ROUTE,
   },
   {
     badge: "Step 04",
@@ -62,12 +71,38 @@ const steps: Step[] = [
     ],
     cta: "Join the community",
     icon: "ti-users",
+    ctaLink: SIGN_IN_ROUTE,
   },
 ];
 
 const HowWeWork = () => {
   const [active, setActive] = useState(0);
+  const router = useRouter();
   const step = steps[active];
+
+  const handleSelectStep = (index: number, device: "mobile" | "desktop") => {
+    setActive(index);
+    const selected = steps[index];
+    trackEvent("how_it_works_step_selected", {
+      section: "how_it_works",
+      step_index: index,
+      step_badge: selected.badge,
+      step_title: selected.title,
+      device,
+    });
+  };
+
+  const handleCtaClick = () => {
+    const targetRoute = step.ctaLink || SIGN_IN_ROUTE;
+    trackEvent("landing_cta_clicked", {
+      section: "how_it_works",
+      step_badge: step.badge,
+      step_title: step.title,
+      cta_text: step.cta,
+      destination: targetRoute,
+    });
+    router.push(targetRoute);
+  };
 
   return (
     <SectionBackground>
@@ -90,7 +125,7 @@ const HowWeWork = () => {
                 {steps.map((s, i) => (
                   <button
                     key={i}
-                    onClick={() => setActive(i)}
+                    onClick={() => handleSelectStep(i, "mobile")}
                     className={`
                     flex items-center gap-2 px-3 py-2 rounded-full hover:text-white text-xs font-medium transition
                     ${active === i
@@ -99,7 +134,7 @@ const HowWeWork = () => {
                   `}
                   >
                     <i className={`ti ${s.icon} text-sm`} />
-                    {s.badge}
+                    {s.badge} 
                   </button>
                 ))}
               </div>
@@ -112,7 +147,7 @@ const HowWeWork = () => {
                   return (
                     <button
                       key={i}
-                      onClick={() => setActive(i)}
+                      onClick={() => handleSelectStep(i, "desktop")}
                       className={`
           group relative flex items-center gap-3 px-5 py-5 text-left w-full
           border-b border-gray-300 transition-all duration-200
@@ -186,7 +221,7 @@ const HowWeWork = () => {
                 ))}
               </ul>
 
-              <button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium text-white bg-customPrimary hover:bg-customPrimaryHover transition w-fit active:scale-95">
+              <button onClick={handleCtaClick} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium text-white bg-customPrimary hover:bg-customPrimaryHover transition w-fit active:scale-95">
                 {step.cta}
                 <i className="ti ti-arrow-right text-sm" />
               </button>

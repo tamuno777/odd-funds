@@ -8,6 +8,7 @@ import AppHeading from "../../Heading";
 import TextHighlight from "../../TextHighlight";
 import PrimaryLink from "../../Link";
 import SectionBackground from "../../sectionBackground";
+import { trackEvent } from "@/lib/mixpanel";
 
 type Campaign = {
   id: string;
@@ -46,6 +47,10 @@ const PopularCampaigns = () => {
         }
 
         setCampaigns(data);
+        trackEvent("popular_campaigns_loaded", {
+          section: "popular_campaigns",
+          campaign_count: data.length,
+        });
       } catch (err) {
         console.error("Campaign fetch error:", err);
         setCampaigns([]);
@@ -92,9 +97,15 @@ const PopularCampaigns = () => {
   }, [isPaused, campaigns, canScroll]);
 
 
-  const scroll = (direction: "left" | "right") => {
+  const scroll = (direction: "left" | "right", device: "desktop" | "mobile") => {
     const container = scrollRef.current;
     if (!container) return;
+
+    trackEvent("popular_campaigns_scrolled", {
+      section: "popular_campaigns",
+      direction,
+      device,
+    });
 
     container.scrollBy({
       left: direction === "left" ? -340 : 340,
@@ -122,7 +133,7 @@ const PopularCampaigns = () => {
           {canScroll && (
             <div className="hidden items-center gap-3 md:flex">
               <button
-                onClick={() => scroll("left")}
+                onClick={() => scroll("left", "desktop")}
                 className="flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition-all duration-200 hover:border-customPrimary hover:bg-customPrimary hover:text-white"
                 aria-label="Scroll Left"
               >
@@ -132,7 +143,7 @@ const PopularCampaigns = () => {
               </button>
 
               <button
-                onClick={() => scroll("right")}
+                onClick={() => scroll("right", "desktop")}
                 className="flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition-all duration-200 hover:border-customPrimary hover:bg-customPrimary hover:text-white"
                 aria-label="Scroll Right"
               >
@@ -160,7 +171,7 @@ const PopularCampaigns = () => {
               onMouseLeave={() => setIsPaused(false)}
               className="no-scrollbar flex gap-6 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-4"
             >
-              {campaigns.map((campaign) => {
+              {campaigns.map((campaign, index) => {
                 const goal = campaign.goal ?? 0;
                 const raised = campaign.raised ?? 0;
                 const progress = goal > 0 ? Math.min((raised / goal) * 100, 100) : 0;
@@ -209,7 +220,21 @@ const PopularCampaigns = () => {
                       </div>
 
                       <div className="mt-auto pt-6">
-                        <PrimaryLink href={`/campaigns/${campaign.id}`} variant="primary">
+                        <PrimaryLink
+                          href={`/campaigns/${campaign.id}`}
+                          variant="primary"
+                          onClick={() =>
+                            trackEvent("donation_cta_clicked", {
+                              section: "popular_campaigns",
+                              campaign_id: campaign.id,
+                              campaign_title: campaign.title ?? "Untitled campaign",
+                              category: campaign.category ?? "uncategorized",
+                              card_index: index,
+                              progress_pct: Math.round(progress),
+                              destination: `/campaigns/${campaign.id}`,
+                            })
+                          }
+                        >
                           Donate now
                         </PrimaryLink>
                       </div>
@@ -222,7 +247,7 @@ const PopularCampaigns = () => {
             {canScroll && (
               <div className="mt-8 flex items-center justify-center gap-3 md:hidden">
                 <button
-                  onClick={() => scroll("left")}
+                  onClick={() => scroll("left", "mobile")}
                   className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition-all duration-200 hover:border-customPrimary hover:bg-customPrimary hover:text-white"
                   aria-label="Scroll Left Mobile"
                 >
@@ -232,7 +257,7 @@ const PopularCampaigns = () => {
                 </button>
 
                 <button
-                  onClick={() => scroll("right")}
+                  onClick={() => scroll("right", "mobile")}
                   className="flex h-10 w-10 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-700 transition-all duration-200 hover:border-customPrimary hover:bg-customPrimary hover:text-white"
                   aria-label="Scroll Right Mobile"
                 >

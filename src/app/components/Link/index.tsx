@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 import { cn } from "../utils";
 
@@ -6,6 +8,7 @@ type Props = {
     variant?: "primary" | "secondary";
     children: React.ReactNode;
     className?: string;
+    onClick?: React.MouseEventHandler<HTMLAnchorElement>;
 };
 
 export default function PrimaryLink({
@@ -13,6 +16,7 @@ export default function PrimaryLink({
     variant = "primary",
     children,
     className,
+    onClick,
 }: Props) {
     const base =
         "inline-flex items-center justify-center px-6 py-3 rounded-xl text-sm font-medium transition-all duration-300 active:scale-[0.98]";
@@ -33,7 +37,11 @@ export default function PrimaryLink({
     };
 
     return (
-        <Link href={href} className={cn(base, variants[variant], className)}>
+        <Link
+            href={href}
+            onClick={onClick}
+            className={cn(base, variants[variant], className)}
+        >
             {children}
         </Link>
     );
