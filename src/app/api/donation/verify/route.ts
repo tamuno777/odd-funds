@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { reportServerError } from "@/lib/newrelic";
 
 export async function POST(req: Request) {
+  let referenceForError = "unknown";
+
   try {
     const { reference, gatewayStatus } = await req.json();
+    referenceForError = reference || "unknown";
 
     if (!reference) {
       return NextResponse.json({ error: "Missing reference" }, { status: 400 });
@@ -26,6 +30,16 @@ export async function POST(req: Request) {
         where: { reference },
         data: { status: "FAILED" },
       });
+
+      reportServerError(new Error(`Payment failed with status: ${String(gatewayStatus)}`), {
+        route: "/api/donation/verify",
+        method: "POST",
+        stage: "gateway_status_check",
+        reference,
+        campaignId: donation.campaignId,
+        gatewayStatus: String(gatewayStatus ?? "missing"),
+      });
+
       return NextResponse.json({ error: "Payment failed" }, { status: 400 });
     }
 
@@ -50,6 +64,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: true, data: result });
   } catch (err) {
     console.error("Verification Error:", err);
+    reportServerError(err, {
+      route: "/api/donation/verify",
+      method: "POST",
+      stage: "transaction_or_db",
+      reference: referenceForError,
+    });
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

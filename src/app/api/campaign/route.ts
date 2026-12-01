@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { auth } from "@/auth";
+import { reportServerError } from "@/lib/newrelic";
 
 export async function POST(req: Request) {
+  let userIdForError = "unknown";
+
   try {
     const session = await auth();
     if (!session?.user) {
@@ -11,7 +14,9 @@ export async function POST(req: Request) {
         { status: 401 }
       );
     }
-  console.log("SESSION DEBUG:", JSON.stringify(session, null, 2));
+
+    userIdForError = session.user.id || "unknown";
+    console.log("SESSION DEBUG:", JSON.stringify(session, null, 2));
 
     const body = await req.json();
 
@@ -31,13 +36,19 @@ export async function POST(req: Request) {
         goal: Number(goal),
         image,
         isPublic: isPublic ?? true,
-        userId: session.user.id, 
+        userId: session.user.id,
       },
     });
 
     return NextResponse.json(campaign);
   } catch (err) {
     console.error(err);
+    reportServerError(err, {
+      route: "/api/campaign",
+      method: "POST",
+      stage: "campaign_create",
+      userId: userIdForError,
+    });
     return NextResponse.json(
       { error: "Server error" },
       { status: 500 }
@@ -45,9 +56,9 @@ export async function POST(req: Request) {
   }
 }
 
-
-
 export async function GET() {
+  let userIdForError = "unknown";
+
   try {
     const session = await auth();
 
@@ -57,6 +68,8 @@ export async function GET() {
         { status: 401 }
       );
     }
+
+    userIdForError = session.user.id;
 
     const campaigns = await db.campaign.findMany({
       where: {
@@ -70,6 +83,12 @@ export async function GET() {
     return NextResponse.json(campaigns);
   } catch (err) {
     console.error("GET_CAMPAIGNS_ERROR:", err);
+    reportServerError(err, {
+      route: "/api/campaign",
+      method: "GET",
+      stage: "campaign_list",
+      userId: userIdForError,
+    });
 
     return NextResponse.json(
       { error: "Failed to fetch campaigns" },

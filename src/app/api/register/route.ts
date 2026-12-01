@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { hash } from "bcryptjs";
 
-import {db} from "@/lib/db";
+import { db } from "@/lib/db";
 import { signUpSchema } from "@/lib/schema";
+import { reportServerError } from "@/lib/newrelic";
 
 export async function POST(req: Request) {
   try {
@@ -59,6 +60,11 @@ export async function POST(req: Request) {
     );
   } catch (error) {
     console.error("[REGISTER_ERROR]", error);
+    reportServerError(error, {
+      route: "/api/register",
+      method: "POST",
+      stage: "user_registration",
+    });
 
     return NextResponse.json(
       {

@@ -1,15 +1,19 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { auth } from "@/auth";
+import { reportServerError } from "@/lib/newrelic";
 
 type Params = {
-  params: Promise<{ id: string }>; 
+  params: Promise<{ id: string }>;
 };
 
 export async function GET(req: Request, { params }: Params) {
+  let campaignIdForError = "unknown";
+
   try {
     const { id } = await params;
+    campaignIdForError = id;
+
     const campaign = await db.campaign.findUnique({
       where: { id },
       include: { user: true },
@@ -21,6 +25,12 @@ export async function GET(req: Request, { params }: Params) {
 
     return NextResponse.json(campaign);
   } catch (err) {
+    reportServerError(err, {
+      route: "/api/campaign/[id]",
+      method: "GET",
+      stage: "campaign_fetch_by_id",
+      campaignId: campaignIdForError,
+    });
     return NextResponse.json({ error: "Failed to fetch campaign" }, { status: 500 });
   }
 }
@@ -29,8 +39,12 @@ export async function PATCH(
   req: Request,
   { params }: Params
 ) {
+  let campaignIdForError = "unknown";
+  let userIdForError = "unknown";
+
   try {
     const { id } = await params;
+    campaignIdForError = id;
 
     const session = await auth();
 
@@ -40,6 +54,8 @@ export async function PATCH(
         { status: 401 }
       );
     }
+
+    userIdForError = session.user.id;
 
     const existingCampaign =
       await db.campaign.findUnique({
@@ -82,6 +98,13 @@ export async function PATCH(
 
     return NextResponse.json(updated);
   } catch (err) {
+    reportServerError(err, {
+      route: "/api/campaign/[id]",
+      method: "PATCH",
+      stage: "campaign_update",
+      campaignId: campaignIdForError,
+      userId: userIdForError,
+    });
     return NextResponse.json(
       { error: "Failed to update campaign" },
       { status: 500 }
@@ -93,8 +116,12 @@ export async function DELETE(
   req: Request,
   { params }: Params
 ) {
+  let campaignIdForError = "unknown";
+  let userIdForError = "unknown";
+
   try {
     const { id } = await params;
+    campaignIdForError = id;
 
     const session = await auth();
 
@@ -104,6 +131,8 @@ export async function DELETE(
         { status: 401 }
       );
     }
+
+    userIdForError = session.user.id;
 
     const existingCampaign =
       await db.campaign.findUnique({
@@ -129,10 +158,16 @@ export async function DELETE(
       success: true,
     });
   } catch (err) {
+    reportServerError(err, {
+      route: "/api/campaign/[id]",
+      method: "DELETE",
+      stage: "campaign_delete",
+      campaignId: campaignIdForError,
+      userId: userIdForError,
+    });
     return NextResponse.json(
       { error: "Failed to delete campaign" },
       { status: 500 }
     );
   }
 }
-

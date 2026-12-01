@@ -1,11 +1,14 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
 import { db } from "@/lib/db";
 import { NextResponse } from "next/server";
+import { reportServerError } from "@/lib/newrelic";
 
 export async function PATCH(req: Request) {
+  let referenceForError = "unknown";
+
   try {
     const body = await req.json();
     const { reference } = body;
+    referenceForError = reference || "unknown";
 
     const donation = await db.donation.findUnique({
       where: { reference },
@@ -31,6 +34,12 @@ export async function PATCH(req: Request) {
 
     return NextResponse.json({ message: "Donation confirmed" });
   } catch (err) {
+    reportServerError(err, {
+      route: "/api/donation",
+      method: "PATCH",
+      stage: "manual_confirm",
+      reference: referenceForError,
+    });
     return NextResponse.json(
       { error: "Failed to confirm donation" },
       { status: 500 }
